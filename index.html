@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Web Proxy</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #202522; background: #f3f5f2; font-synthesis: none; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header { min-height: 58px; display: flex; align-items: center; padding: 0 22px; border-bottom: 1px solid #d9ded8; background: #fff; }
+    .brand { font-weight: 700; letter-spacing: -.025em; }
+    main { width: min(1320px, calc(100% - 32px)); margin: 18px auto 0; }
+    form { display: flex; gap: 8px; }
+    input, select, button { height: 48px; border-radius: 5px; font: inherit; }
+    input { flex: 1; min-width: 0; padding: 0 14px; border: 1px solid #cbd2ca; background: #fff; color: #202522; }
+    input:focus, select:focus { outline: 3px solid #b4d4c2; border-color: #32664b; }
+    select { padding: 0 12px; border: 1px solid #cbd2ca; background: #fff; color: #202522; }
+    button { padding: 0 20px; border: 0; background: #21563b; color: #fff; font-weight: 650; cursor: pointer; }
+    button:hover { background: #17442d; }
+    .status { min-height: 32px; padding: 8px 2px; color: #626c64; font-size: .85rem; }
+    iframe { display: block; width: 100%; height: calc(100vh - 170px); min-height: 420px; border: 1px solid #d3d9d2; border-radius: 5px; background: #fff; }
+    @media(max-width:620px) { main { width: calc(100% - 20px); margin-top: 10px; } form { flex-wrap: wrap; } input { flex-basis: 100%; } select { flex: 1; } iframe { height: calc(100vh - 190px); min-height: 360px; } }
+    @media(prefers-color-scheme:dark) {
+      :root { color: #e8ece8; background: #171b18; }
+      header { border-color: #343c36; background: #202621; }
+      input, select { border-color: #465149; background: #202621; color: #e8ece8; }
+      .status { color: #b2bdb4; }
+      iframe { border-color: #3a443d; }
+    }
+  </style>
+</head>
+<body>
+  <header><span class="brand">Web Proxy</span></header>
+  <main>
+    <form id="navigation">
+      <input id="address" type="text" autocomplete="off" placeholder="URLまたは検索ワードを入力" aria-label="URLまたは検索ワード">
+      <select id="engine" aria-label="検索エンジン">
+        <option value="duckduckgo">DuckDuckGo</option>
+        <option value="google">Google</option>
+        <option value="bing">Bing</option>
+      </select>
+      <button type="submit">移動 / 検索</button>
+    </form>
+    <div class="status" id="status" role="status" aria-live="polite">検索結果やリンク先は下の枠内で開きます。</div>
+    <iframe id="browser" title="サイト内ブラウザー" sandbox="allow-scripts allow-forms allow-pointer-lock allow-same-origin"></iframe>
+  </main>
+  <script>
+    const form = document.querySelector("#navigation");
+    const address = document.querySelector("#address");
+    const engine = document.querySelector("#engine");
+    const browserFrame = document.querySelector("#browser");
+    const status = document.querySelector("#status");
+    const proxyOrigin = "https://study-math11.4l.vc";
+    const searchUrls = {
+      duckduckgo: "https://html.duckduckgo.com/html/?q=",
+      google: "https://www.google.com/search?q=",
+      bing: "https://www.bing.com/search?q=",
+    };
+    function navigate(url) {
+      address.value = url;
+      const target = new URL(url);
+      browserFrame.src = `${proxyOrigin}/_proxy/${target.protocol.slice(0, -1)}/${target.host}${target.pathname}${target.search}${target.hash}`;
+      status.textContent = "ページを読み込んでいます。リンクを押すと、この枠内で移動します。";
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const value = address.value.trim();
+      if (!value) return;
+      let destination;
+      if (/^https?:\/\//i.test(value)) destination = value;
+      else if (!/\s/.test(value) && value.includes(".")) destination = `https://${value}`;
+      else destination = searchUrls[engine.value] + encodeURIComponent(value);
+      try {
+        const url = new URL(destination);
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+        navigate(url.href);
+      } catch {
+        status.textContent = "http/httpsのURLか検索ワードを入力してください。";
+      }
+    });
+    window.addEventListener("message", event => {
+      if (event.source !== browserFrame.contentWindow || !event.data || event.data.type !== "webproxy-nav") return;
+      try {
+        const url = new URL(event.data.url);
+        if (["http:", "https:"].includes(url.protocol)) address.value = url.href;
+      } catch { /* Ignore messages that do not contain a URL. */ }
+    });
+    navigate("https://html.duckduckgo.com/html/");
+  </script>
+</body>
+</html>
+
